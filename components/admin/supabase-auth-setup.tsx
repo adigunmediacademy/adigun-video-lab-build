@@ -20,7 +20,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-export function SupabaseAuthSetup() {
+export function SupabaseAuthSetup({ siteUrl }: { siteUrl: string | null }) {
+  const redirectUrl = siteUrl ? `${siteUrl}/auth/callback` : null
   const [confirmed, setConfirmed] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -31,7 +32,7 @@ export function SupabaseAuthSetup() {
 
   async function applyConfiguration(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!confirmed || loading || result) return
+    if (!siteUrl || !redirectUrl || !confirmed || loading || result) return
 
     setLoading(true)
     setError(null)
@@ -59,9 +60,10 @@ export function SupabaseAuthSetup() {
       }
 
       if (
-        typeof payload.site_url !== 'string' ||
+        payload.site_url !== siteUrl ||
         !Array.isArray(payload.redirect_urls) ||
-        !payload.redirect_urls.every((url) => typeof url === 'string')
+        !payload.redirect_urls.every((url) => typeof url === 'string') ||
+        !payload.redirect_urls.includes(redirectUrl)
       ) {
         throw new Error('The setup service returned an unexpected response.')
       }
@@ -147,11 +149,11 @@ export function SupabaseAuthSetup() {
         <dl className="mt-3 flex flex-col gap-3">
           <div>
             <dt className="text-xs font-medium uppercase tracking-wide text-[#6b7280]">Site URL</dt>
-            <dd className="mt-1 break-all font-medium">https://adigun-video-lab-build-56uzeajzj.vercel.app</dd>
+            <dd className="mt-1 break-all font-medium">{siteUrl ?? 'Unavailable outside a Vercel Preview deployment.'}</dd>
           </div>
           <div>
             <dt className="text-xs font-medium uppercase tracking-wide text-[#6b7280]">Redirect URL</dt>
-            <dd className="mt-1 break-all font-medium">https://adigun-video-lab-build-56uzeajzj.vercel.app/auth/callback</dd>
+            <dd className="mt-1 break-all font-medium">{redirectUrl ?? 'Unavailable until a Vercel Preview URL is available.'}</dd>
           </div>
         </dl>
       </div>
@@ -219,7 +221,7 @@ export function SupabaseAuthSetup() {
           </label>
           <button
             type="submit"
-            disabled={!confirmed || loading}
+            disabled={!siteUrl || !confirmed || loading}
             className="inline-flex min-h-11 w-fit items-center justify-center gap-2 rounded-full bg-[#151515] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#333] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : null}

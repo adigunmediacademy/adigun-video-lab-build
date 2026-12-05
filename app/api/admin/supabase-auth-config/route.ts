@@ -1,11 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { getCurrentVercelPreviewUrl } from '@/lib/vercel-preview-url'
 
 const PROJECT_REF = 'fytswihtsidsqtlhgzoo'
-const SITE_URL = 'https://adigun-video-lab-build-56uzeajzj.vercel.app'
-const REQUIRED_REDIRECT_URLS = [
-  'https://adigun-video-lab-build-56uzeajzj.vercel.app/auth/callback',
-]
 const MANAGEMENT_API_URL = `https://api.supabase.com/v1/projects/${PROJECT_REF}/config/auth`
 
 function jsonError(status: number, error: string) {
@@ -121,6 +118,12 @@ export async function POST(request: Request) {
       )
     }
 
+    const siteUrl = getCurrentVercelPreviewUrl()
+    if (!siteUrl || new URL(request.url).origin !== siteUrl) {
+      return jsonError(403, 'Setup is available only from the current Vercel Preview deployment.')
+    }
+    const requiredRedirectUrls = [`${siteUrl}/auth/callback`]
+
     const token = process.env.SUPABASE_MANAGEMENT_API_TOKEN
     if (!token) {
       return jsonError(503, 'Management API is not configured.')
@@ -148,7 +151,7 @@ export async function POST(request: Request) {
     }
 
     const updatedRedirectUrls = [...currentRedirectUrls]
-    for (const redirectUrl of REQUIRED_REDIRECT_URLS) {
+    for (const redirectUrl of requiredRedirectUrls) {
       if (!updatedRedirectUrls.includes(redirectUrl)) updatedRedirectUrls.push(redirectUrl)
     }
     const uriAllowList = updatedRedirectUrls.join(',')
@@ -158,7 +161,7 @@ export async function POST(request: Request) {
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ site_url: SITE_URL, uri_allow_list: uriAllowList }),
+      body: JSON.stringify({ site_url: siteUrl, uri_allow_list: uriAllowList }),
       cache: 'no-store',
     })
 
@@ -184,15 +187,15 @@ export async function POST(request: Request) {
 
     const resultingRedirectUrls = parseUriAllowList(verifiedConfig.uri_allow_list)
     if (
-      verifiedConfig.site_url !== SITE_URL ||
+      verifiedConfig.site_url !== siteUrl ||
       !resultingRedirectUrls ||
-      !REQUIRED_REDIRECT_URLS.every((url) => resultingRedirectUrls.includes(url))
+      !requiredRedirectUrls.every((url) => resultingRedirectUrls.includes(url))
     ) {
       return jsonError(502, 'The update was submitted, but the requested settings were not verified.')
     }
 
     return NextResponse.json(
-      { ok: true, site_url: SITE_URL, redirect_urls: resultingRedirectUrls },
+      { ok: true, site_url: siteUrl, redirect_urls: resultingRedirectUrls },
       { headers: { 'Cache-Control': 'no-store' } },
     )
   } catch {
