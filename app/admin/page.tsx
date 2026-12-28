@@ -2,17 +2,18 @@ import Link from 'next/link'
 import { ArrowUpRight, CheckCircle2, Clock3, Users, WalletCards } from 'lucide-react'
 import { signOut } from '@/app/auth/actions'
 import { requireAdmin } from '@/lib/supabase/server'
-
-const stats = [
-  ['Total Students', '0', Users],
-  ['Pending Applications', '0', Clock3],
-  ['Active Students', '0', CheckCircle2],
-  ['Successful Payments', '₦0', WalletCards],
-] as const
+import { countPendingApplications } from '@/lib/applications/queries'
 
 export default async function AdminDashboard() {
-  const { isAdmin } = await requireAdmin()
+  const { supabase, isAdmin } = await requireAdmin()
   if (!isAdmin) return <Unauthorized />
+  const pendingApplications = await countPendingApplications(supabase)
+  const stats = [
+    ['Total Students', '0', Users],
+    ['Pending Applications', pendingApplications === null ? '—' : String(pendingApplications), Clock3],
+    ['Active Students', '0', CheckCircle2],
+    ['Successful Payments', '₦0', WalletCards],
+  ] as const
   return <AdminShell active="Dashboard"><div className="flex flex-col gap-8">
     <div><p className="text-sm font-semibold text-[#e86f00]">Admin workspace</p><h1 className="mt-2 text-3xl font-bold tracking-tight">Good morning.</h1><p className="mt-2 text-sm text-[#6b7280]">A simple view of what is happening across Adigun Video Lab.</p></div>
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{stats.map(([label, value, Icon]) => <div key={label} className="rounded-2xl border border-[#e7e7e7] bg-white p-4"><Icon className="size-5 text-[#e86f00]" /><p className="mt-5 text-2xl font-bold">{value}</p><p className="mt-1 text-xs text-[#6b7280]">{label}</p></div>)}</div>
